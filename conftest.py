@@ -233,8 +233,9 @@ def request_timeout() -> float:
 
 
 def require_state_changing(allow_state_changing: bool) -> None:
-    if not allow_state_changing:
-        pytest.skip("State-changing calls require ALLOW_STATE_CHANGING=1")
+    manual = os.getenv("MANUAL_APPROVAL", "")
+    if not allow_state_changing or manual != "YES":
+        pytest.skip("State-changing calls require ALLOW_STATE_CHANGING=1 and MANUAL_APPROVAL=YES")
 
 
 def auth_headers(auth_token: str) -> Dict[str, str]:
@@ -353,7 +354,7 @@ def pytest_sessionstart(session: pytest.Session) -> None:
 
 _NODEID_RE = re.compile(r"::(?P<test_name>test_[a-zA-Z0-9_]+)\\[op(?P<idx>\\d+)\\]")
 _QA_STATUS_RE = re.compile(
-    r"QA_STATUS_MISMATCH\s+actual=(?P<actual>\\d+)\s+allowed=\\[(?P<allowed>[^\\]]*)\\]\s+allow_any_2xx=(?P<any>True|False)"
+    r"QA_STATUS_MISMATCH\s+actual=(?P<actual>\d+)\s+allowed=\[(?P<allowed>[^\]]*)\]\s+allow_any_2xx=(?P<any>True|False)"
 )
 
 

@@ -5,6 +5,7 @@ from typing import Iterable, List, Optional
 from agents.auth_agent import AuthRegressionAgent
 from agents.contract_agent import OpenApiContractAgent
 from agents.scenario_agent import OpenApiScenarioAgent
+from agents.simulator_e2e_agent import SimulatorE2EAgent
 
 
 def list_agents() -> List[object]:
@@ -12,6 +13,7 @@ def list_agents() -> List[object]:
         OpenApiContractAgent(),
         AuthRegressionAgent(),
         OpenApiScenarioAgent(),
+        SimulatorE2EAgent(),
     ]
 
 

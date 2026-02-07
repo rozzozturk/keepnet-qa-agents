@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import List
 
+import requests
+
 from agents.http import auth_headers
 from agents.types import AgentResult, Finding
 from openapi_loader import (
@@ -57,17 +59,146 @@ class OpenApiContractAgent:
             if content_type:
                 headers["Content-Type"] = content_type
 
-            resp = ctx.session.request(
-                method=method,
-                url=url,
-                params=query_params or None,
-                json=payload if content_type == "application/json" else None,
-                data=None if content_type == "application/json" else payload,
-                headers=headers or None,
-                timeout=ctx.request_timeout,
-            )
+            def do_call():
+                return ctx.session.request(
+                    method=method,
+                    url=url,
+                    params=query_params or None,
+                    json=payload if content_type == "application/json" else None,
+                    data=None if content_type == "application/json" else payload,
+                    headers=headers or None,
+                    timeout=ctx.request_timeout,
+                )
+
+            resp = None
+            try:
+                resp = do_call()
+            except requests.exceptions.Timeout:
+                # Repeat once for read-only endpoints (availability verification).
+                if method.lower() in {"get", "head"}:
+                    try:
+                        do_call()
+                        # If second call succeeds, treat as flaky availability warning.
+                        findings.append(
+                            Finding(
+                                kind="timeout",
+                                severity="HIGH",
+                                method=method.upper(),
+                                path=path,
+                                expected="response",
+                                actual="timeout_then_ok",
+                                message="Timeout observed but not repeatable (repeat=2).",
+                            )
+                        )
+                    except requests.exceptions.Timeout:
+                        findings.append(
+                            Finding(
+                                kind="timeout",
+                                severity="HIGH",
+                                method=method.upper(),
+                                path=path,
+                                expected="response",
+                                actual="timeout",
+                                message="Repeatable timeout (repeat=2).",
+                            )
+                        )
+                    except Exception as e:
+                        findings.append(
+                            Finding(
+                                kind="availability",
+                                severity="HIGH",
+                                method=method.upper(),
+                                path=path,
+                                expected="response",
+                                actual=None,
+                                message=f"Timeout then transport error (repeat=2): {e.__class__.__name__}",
+                            )
+                        )
+                else:
+                    findings.append(
+                        Finding(
+                            kind="timeout",
+                            severity="HIGH",
+                            method=method.upper(),
+                            path=path,
+                            expected="response",
+                            actual="timeout",
+                            message="Timeout observed (non-read-only; no repeat).",
+                        )
+                    )
+                continue
+            except Exception as e:
+                findings.append(
+                    Finding(
+                        kind="availability",
+                        severity="HIGH",
+                        method=method.upper(),
+                        path=path,
+                        expected="response",
+                        actual=None,
+                        message=f"Transport error: {e.__class__.__name__}",
+                    )
+                )
+                continue
 
             status = resp.status_code
+            if status >= 500 and method.lower() in {"get", "head"}:
+                # Verify repeatability once for prod-risk 5xx.
+                # IMPORTANT: Avoid double-counting as "spec-drift" for the same endpoint.
+                try:
+                    resp2 = do_call()
+                    if resp2.status_code >= 500:
+                        findings.append(
+                            Finding(
+                                kind="prod-5xx",
+                                severity="HIGH",
+                                method=method.upper(),
+                                path=path,
+                                expected="!=5xx",
+                                actual=[status, resp2.status_code],
+                                message="Repeatable 5xx observed (repeat=2).",
+                            )
+                        )
+                    else:
+                        findings.append(
+                            Finding(
+                                kind="prod-5xx",
+                                severity="HIGH",
+                                method=method.upper(),
+                                path=path,
+                                expected="!=5xx",
+                                actual=[status, resp2.status_code],
+                                message="5xx observed but not repeatable (repeat=2).",
+                            )
+                        )
+                except requests.exceptions.Timeout:
+                    findings.append(
+                        Finding(
+                            kind="prod-5xx",
+                            severity="HIGH",
+                            method=method.upper(),
+                            path=path,
+                            expected="!=5xx",
+                            actual=[status, None],
+                            message="5xx observed then timeout (repeat=2).",
+                        )
+                    )
+                except Exception as e:
+                    findings.append(
+                        Finding(
+                            kind="prod-5xx",
+                            severity="HIGH",
+                            method=method.upper(),
+                            path=path,
+                            expected="!=5xx",
+                            actual=[status, None],
+                            message=f"5xx observed then transport error (repeat=2): {e.__class__.__name__}",
+                        )
+                    )
+
+                # We already emitted a prod-risk finding; do not also emit spec-drift for 5xx.
+                continue
+
             allowed = (allow_any_2xx and 200 <= status < 300) or (status in allowed_statuses)
             if not allowed:
                 severity = "HIGH" if status >= 500 else "MEDIUM"

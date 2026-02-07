@@ -68,18 +68,55 @@ class AuthRegressionAgent:
                 timeout=ctx.request_timeout,
             )
             no_allowed, no_allow_any = auth_expected_statuses(operation)
-            if not ((no_allow_any and 200 <= resp_no.status_code < 300) or (resp_no.status_code in no_allowed)):
-                findings.append(
-                    Finding(
-                        kind="auth-no-token",
-                        severity="HIGH" if 200 <= resp_no.status_code < 300 else "MEDIUM",
-                        method=method.upper(),
-                        path=path,
-                        expected=sorted(no_allowed) if no_allowed else "2XX" if no_allow_any else None,
-                        actual=resp_no.status_code,
-                        message="Unexpected status for no-token call.",
+            no_ok = (no_allow_any and 200 <= resp_no.status_code < 300) or (resp_no.status_code in no_allowed)
+            if not no_ok:
+                # If we see tokenless 2xx on an auth-required endpoint, verify repeatability once (read-only).
+                if 200 <= resp_no.status_code < 300 and method.lower() in {"get", "head"}:
+                    resp_no2 = ctx.session.request(
+                        method=method,
+                        url=url,
+                        params=query_params or None,
+                        json=payload if content_type == "application/json" else None,
+                        data=None if content_type == "application/json" else payload,
+                        headers=base_headers or None,
+                        timeout=ctx.request_timeout,
                     )
-                )
+                    if 200 <= resp_no2.status_code < 300:
+                        findings.append(
+                            Finding(
+                                kind="auth-bypass",
+                                severity="CRITICAL",
+                                method=method.upper(),
+                                path=path,
+                                expected=sorted(no_allowed) if no_allowed else "2XX" if no_allow_any else None,
+                                actual=[resp_no.status_code, resp_no2.status_code],
+                                message="Repeatable tokenless 2xx on auth-required endpoint (repeat=2).",
+                            )
+                        )
+                    else:
+                        findings.append(
+                            Finding(
+                                kind="auth-no-token",
+                                severity="HIGH",
+                                method=method.upper(),
+                                path=path,
+                                expected=sorted(no_allowed) if no_allowed else "2XX" if no_allow_any else None,
+                                actual=[resp_no.status_code, resp_no2.status_code],
+                                message="Tokenless status unexpected; not repeatable as 2xx (repeat=2).",
+                            )
+                        )
+                else:
+                    findings.append(
+                        Finding(
+                            kind="auth-no-token",
+                            severity="HIGH" if 200 <= resp_no.status_code < 300 else "MEDIUM",
+                            method=method.upper(),
+                            path=path,
+                            expected=sorted(no_allowed) if no_allowed else "2XX" if no_allow_any else None,
+                            actual=resp_no.status_code,
+                            message="Unexpected status for no-token call.",
+                        )
+                    )
 
             # With-token probe
             headers_auth = dict(base_headers)
