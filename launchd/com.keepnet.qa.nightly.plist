@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>Label</key>
+    <string>com.keepnet.qa.nightly</string>
+
+    <key>ProgramArguments</key>
+    <array>
+      <string>/bin/bash</string>
+      <string>/Users/rozerinozturk/Desktop/keepnet QA/scripts/run_nightly_readonly.sh</string>
+    </array>
+
+    <!-- Nightly at 02:00 local time (adjust as needed) -->
+    <key>StartCalendarInterval</key>
+    <dict>
+      <key>Hour</key><integer>2</integer>
+      <key>Minute</key><integer>0</integer>
+    </dict>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/rozerinozturk/Desktop/keepnet QA</string>
+
+    <key>StandardOutPath</key>
+    <string>/Users/rozerinozturk/Desktop/keepnet QA/logs/launchd-nightly.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/rozerinozturk/Desktop/keepnet QA/logs/launchd-nightly.err.log</string>
+
+    <key>RunAtLoad</key>
+    <false/>
+  </dict>
+</plist>

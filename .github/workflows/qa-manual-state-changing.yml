@@ -1,0 +1,62 @@
+name: keepnet-qa-manual-state-changing
+
+on:
+  workflow_dispatch:
+    inputs:
+      manual_approval:
+        description: 'Type YES to confirm state-changing execution'
+        required: true
+        default: 'NO'
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    if: ${{ github.event.inputs.manual_approval == 'YES' }}
+    env:
+      KEEPNET_BASE_URL: ${{ secrets.KEEPNET_BASE_URL }}
+      KEEPNET_OAUTH_CLIENT_ID: ${{ secrets.KEEPNET_OAUTH_CLIENT_ID }}
+      KEEPNET_OAUTH_CLIENT_SECRET: ${{ secrets.KEEPNET_OAUTH_CLIENT_SECRET }}
+      KEEPNET_OAUTH_SCOPE: ${{ secrets.KEEPNET_OAUTH_SCOPE }}
+      KEEPNET_OAUTH_TOKEN_URL: ${{ secrets.KEEPNET_OAUTH_TOKEN_URL }}
+      OPENAPI_URL: ${{ secrets.OPENAPI_URL }}
+      KEEPNET_REQUEST_TIMEOUT: "60"
+      ALLOW_STATE_CHANGING: "1"
+      MANUAL_APPROVAL: "YES"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Prepare OpenAPI file
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f "./swagger.json" ]]; then
+            echo "Using repo swagger.json"
+            echo "OPENAPI_PATH=$PWD/swagger.json" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if [[ -z "${OPENAPI_URL:-}" ]]; then
+            echo "ERROR: Missing OpenAPI. Commit ./swagger.json or set OPENAPI_URL secret." >&2
+            exit 2
+          fi
+          curl -fsSL "$OPENAPI_URL" -o swagger.json
+          echo "OPENAPI_PATH=$PWD/swagger.json" >> "$GITHUB_ENV"
+
+      - name: Run QA suite (state-changing enabled)
+        run: |
+          python -m pytest -q -rs
+

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>Label</key>
+    <string>com.keepnet.qa.continuous</string>
+
+    <key>ProgramArguments</key>
+    <array>
+      <string>/bin/bash</string>
+      <string>/Users/rozerinozturk/Desktop/keepnet QA/scripts/run_continuous_probe.sh</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/rozerinozturk/Desktop/keepnet QA</string>
+
+    <!-- Run every 900 seconds (15 minutes) -->
+    <key>StartInterval</key>
+    <integer>900</integer>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/Users/rozerinozturk/Desktop/keepnet QA/logs/launchd-continuous.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/rozerinozturk/Desktop/keepnet QA/logs/launchd-continuous.err.log</string>
+  </dict>
+</plist>

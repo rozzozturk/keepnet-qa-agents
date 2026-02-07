@@ -1,0 +1,64 @@
+name: keepnet-qa-continuous-pulse
+
+on:
+  schedule:
+    # “Near-continuous” pulse via GitHub cron (min granularity is minutes).
+    # Runs every 15 minutes.
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      KEEPNET_BASE_URL: ${{ secrets.KEEPNET_BASE_URL }}
+      KEEPNET_OAUTH_CLIENT_ID: ${{ secrets.KEEPNET_OAUTH_CLIENT_ID }}
+      KEEPNET_OAUTH_CLIENT_SECRET: ${{ secrets.KEEPNET_OAUTH_CLIENT_SECRET }}
+      KEEPNET_OAUTH_SCOPE: ${{ secrets.KEEPNET_OAUTH_SCOPE }}
+      KEEPNET_OAUTH_TOKEN_URL: ${{ secrets.KEEPNET_OAUTH_TOKEN_URL }}
+      OPENAPI_URL: ${{ secrets.OPENAPI_URL }}
+      KEEPNET_REQUEST_TIMEOUT: "30"
+      ALLOW_STATE_CHANGING: "0"
+      QA_CONTINUOUS_MAX_REQUESTS: "15"
+      QA_CONTINUOUS_TIMEOUT_SECONDS: "8"
+      QA_NOTIFY_WEBHOOK_URL: ${{ secrets.QA_NOTIFY_WEBHOOK_URL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Prepare OpenAPI file
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f "./swagger.json" ]]; then
+            echo "OPENAPI_PATH=$PWD/swagger.json" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if [[ -z "${OPENAPI_URL:-}" ]]; then
+            echo "ERROR: Missing OpenAPI. Commit ./swagger.json or set OPENAPI_URL secret." >&2
+            exit 2
+          fi
+          curl -fsSL "$OPENAPI_URL" -o swagger.json
+          echo "OPENAPI_PATH=$PWD/swagger.json" >> "$GITHUB_ENV"
+
+      - name: Run continuous risk probe (lightweight)
+        run: |
+          python scripts/qa_runner.py continuous
+
+      - name: Run agent-native scenario index (second channel)
+        run: |
+          python scripts/agent_runner.py --agents openapi-scenario

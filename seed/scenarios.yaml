@@ -1,0 +1,39 @@
+version: 1
+
+# Domain DSL (skeleton)
+# ---------------------
+# Purpose:
+# - Define controlled, minimal-blast-radius scenarios to create seed data
+#   behind MANUAL_APPROVAL + ALLOW_STATE_CHANGING=1.
+#
+# Rules:
+# - Do NOT invent endpoints. Each step must reference an OpenAPI path+method.
+# - Extractors must match actual response JSON shape (project-specific).
+#
+# This file is intentionally empty-by-default. Add scenarios as your domain
+# mapping becomes clear (Company → User → Enrollment → Report, etc.).
+
+scenarios:
+  company_user_enrollment_report:
+    description: "Template scenario. Fill steps after confirming OpenAPI paths."
+    steps: []
+
+  # Example structure (replace with real OpenAPI paths before running):
+  # campaign_lifecycle_example:
+  #   description: "Create -> Get -> Delete flow (sample only)."
+  #   steps:
+  #     - name: create
+  #       method: POST
+  #       path: /api/REPLACE_ME
+  #       extract:
+  #         campaignId: "$.id"
+  #     - name: get
+  #       method: GET
+  #       path: /api/REPLACE_ME/{campaignId}
+  #       use:
+  #         campaignId: "$.campaignId"
+  #     - name: delete
+  #       method: DELETE
+  #       path: /api/REPLACE_ME/{campaignId}
+  #       use:
+  #         campaignId: "$.campaignId"

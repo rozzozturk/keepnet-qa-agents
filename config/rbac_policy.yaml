@@ -1,0 +1,30 @@
+version: 1
+
+# RBAC expectations (skeleton)
+# ----------------------------
+# Purpose:
+# - Reduce false positives by making the assumed token role explicit
+# - Strengthen RBAC signal when role→endpoint expectations are known
+#
+# Usage idea:
+# - Set KEEPNET_ASSUMED_ROLE in qa.env/CI
+# - Optional: KEEPNET_RBAC_POLICY_PATH to point to a different file
+# - Optional strict mode: QA_RBAC_STRICT=1
+# - Maintain allow/deny expectations per endpoint pattern or tag
+#
+# This file is intentionally minimal; populate with your platform roles.
+
+roles:
+  # Example:
+  # admin:
+  #   allow:
+  #     - method: GET
+  #       path_prefix: /api/pbi/
+  #     - method: POST
+  #       path_regex: ^/api/campaigns
+  # reseller:
+  #   allow: []
+  #   deny: []
+  placeholder:
+    allow: []
+    deny: []
